@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Chennai Surveillance Drone - GBFS Patrol</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{background:#0f0e17;color:#fff;font-family:"Segoe UI",Tahoma,sans-serif;
+         min-height:100vh;display:flex;flex-direction:column;align-items:center;
+         padding-bottom:30px;gap:8px}
+    header{padding:18px 0 4px;text-align:center}
+    h1{font-size:1.35rem;color:#a8ff3e;letter-spacing:.3px}
+    h2{font-size:.82rem;color:#666;margin-top:5px;font-weight:normal}
+    #panel{background:#1a1a2e;border:1px solid #2a2a4a;border-radius:10px;
+           padding:10px 20px;text-align:center;width:700px}
+    #ctr{font-size:.95rem;color:#bbb;margin-bottom:5px}
+    #pw{width:100%;height:8px;background:#2a2a4a;border-radius:4px;
+        margin:5px 0;cursor:pointer}
+    #pf{height:8px;background:#a8ff3e;border-radius:4px;width:0%;
+        transition:width .12s}
+    #es{font-size:.88rem;min-height:1.3em;color:#888}
+    #wrap{border:1px solid #2a2a4a;border-radius:10px;overflow:hidden;
+          background:#0f0e17}
+    svg{display:block;cursor:grab;user-select:none}
+    svg.pan{cursor:grabbing}
+    #ctl{display:flex;gap:8px;align-items:center;background:#1a1a2e;
+         border:1px solid #2a2a4a;border-radius:10px;padding:9px 14px;
+         flex-wrap:wrap;justify-content:center}
+    .cg{display:flex;gap:5px;align-items:center}
+    .sp{width:1px;height:26px;background:#333;margin:0 4px}
+    .lb{font-size:.78rem;color:#777}
+    button{background:#252540;color:#ccc;border:1px solid #44446a;
+           border-radius:6px;padding:5px 11px;cursor:pointer;font-size:.82rem;
+           transition:all .15s}
+    button:hover{background:#3a3a60;color:#fff}
+    button.sel{background:#5c5cf7;border-color:#7a7aff;color:#fff}
+    #pb{background:#1c4a3a;border-color:#2de1fc;color:#2de1fc;font-weight:bold}
+    #pb.off{background:#252540;border-color:#a8ff3e;color:#a8ff3e}
+    #leg{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;
+         padding:8px 14px;background:#1a1a2e;border:1px solid #2a2a4a;
+         border-radius:10px}
+    .li{display:flex;align-items:center;gap:5px;font-size:.78rem;color:#bbb}
+    .ll{width:20px;height:4px;border-radius:2px}
+    .ld{width:12px;height:12px;border-radius:50%;border:1.5px solid #fff}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Chennai Surveillance Drone &mdash; GBFS Patrol Route</h1>
+  <h2>BITS Pilani | AIMLCZG557 / AECLZG557 | Assignment 1 &ndash; PS9</h2>
+</header>
+
+<div id="panel">
+  <div id="ctr">Step 0 / 0</div>
+  <div id="pw" onclick="seek(event)"><div id="pf"></div></div>
+  <div id="es">Drone at starting position</div>
+</div>
+
+<div id="wrap">
+<svg id="sv" width="920" height="650">
+<defs>
+  <filter id="g1" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="3" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="g2" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="7" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+<g id="gg"><g id="eg"></g><g id="ng"></g></g>
+</svg>
+</div>
+
+<div id="ctl">
+  <div class="cg">
+    <span class="lb">Zoom:</span>
+    <button onclick="zm(1.25)">+ In</button>
+    <button onclick="zm(0.8)">- Out</button>
+    <button onclick="rv()">Reset View</button>
+  </div>
+  <div class="sp"></div>
+  <div class="cg">
+    <button onclick="gs()" title="Jump to start">|&#9664;</button>
+    <button onclick="sb()" title="Previous step">&#9664; Prev</button>
+    <button id="pb" onclick="tp()">&#9646;&#9646; Pause</button>
+    <button onclick="sf()" title="Next step">Next &#9654;</button>
+    <button onclick="ge()" title="Jump to end">&#9654;|</button>
+  </div>
+  <div class="sp"></div>
+  <div class="cg">
+    <span class="lb">Speed:</span>
+    <button id="s1" onclick="ss(2000,'s1')">Slow</button>
+    <button id="s2" class="sel" onclick="ss(900,'s2')">Normal</button>
+    <button id="s3" onclick="ss(350,'s3')">Fast</button>
+  </div>
+</div>
+
+<div id="leg">
+  <div class="li"><div class="ll" style="background:#a8ff3e;height:5px"></div>Current edge</div>
+  <div class="li"><div class="ll" style="background:#2de1fc"></div>Visited (new)</div>
+  <div class="li"><div class="ll" style="background:#ff9a3c"></div>Re-traversed</div>
+  <div class="li"><div class="ll" style="background:#3d3d5c;opacity:.7"></div>Unvisited</div>
+  <div class="li"><div class="ld" style="background:#ff3860"></div>Drone (current)</div>
+  <div class="li"><div class="ld" style="background:#5c5cf7"></div>Visited node</div>
+  <div class="li"><div class="ld" style="background:#252545"></div>Unvisited node</div>
+</div>
+
+<script>
+const D={"nodes": [{"id": "Government Museum", "label": "Gov.|Museum", "abbr": "GM", "x": 160, "y": 560}, {"id": "Kovalam Beach", "label": "Kovalam|Beach", "abbr": "KB", "x": 560, "y": 340}, {"id": "Mahabalipuram", "label": "Mahabalipuram", "abbr": "Mah", "x": 500, "y": 90}, {"id": "Marina Beach", "label": "Marina|Beach", "abbr": "MB", "x": 160, "y": 90}, {"id": "Muttukadu", "label": "Muttukadu", "abbr": "Mut", "x": 560, "y": 560}, {"id": "Vandalur Zoo", "label": "Vandalur|Zoo", "abbr": "VZ", "x": 800, "y": 90}], "edges": [{"u": "Kovalam Beach", "v": "Mahabalipuram"}, {"u": "Mahabalipuram", "v": "Vandalur Zoo"}, {"u": "Kovalam Beach", "v": "Muttukadu"}, {"u": "Government Museum", "v": "Kovalam Beach"}, {"u": "Government Museum", "v": "Muttukadu"}, {"u": "Government Museum", "v": "Mahabalipuram"}, {"u": "Kovalam Beach", "v": "Vandalur Zoo"}, {"u": "Mahabalipuram", "v": "Marina Beach"}, {"u": "Government Museum", "v": "Marina Beach"}], "path": ["Muttukadu", "Kovalam Beach", "Mahabalipuram", "Government Museum", "Kovalam Beach", "Vandalur Zoo", "Mahabalipuram", "Marina Beach", "Government Museum", "Muttukadu"], "steps": [{"u": "Muttukadu", "v": "Kovalam Beach", "is_new": true}, {"u": "Kovalam Beach", "v": "Mahabalipuram", "is_new": true}, {"u": "Mahabalipuram", "v": "Government Museum", "is_new": true}, {"u": "Government Museum", "v": "Kovalam Beach", "is_new": true}, {"u": "Kovalam Beach", "v": "Vandalur Zoo", "is_new": true}, {"u": "Vandalur Zoo", "v": "Mahabalipuram", "is_new": true}, {"u": "Mahabalipuram", "v": "Marina Beach", "is_new": true}, {"u": "Marina Beach", "v": "Government Museum", "is_new": true}, {"u": "Government Museum", "v": "Muttukadu", "is_new": true}]};
+const NS="http://www.w3.org/2000/svg";
+
+function ek(u,v){return[u,v].sort().join("|");}
+
+// Precompute per-frame state so rendering is O(1)
+const FR=[];
+for(let f=0;f<=D.steps.length;f++){
+  const vn=new Set(),vr=new Set(),vN=new Set([D.path[0]]);
+  for(let i=0;i<f;i++){
+    const s=D.steps[i],k=ek(s.u,s.v);
+    s.is_new?(vn.add(k),vr.delete(k)):(vr.add(k),vn.delete(k));
+    vN.add(s.u);vN.add(s.v);
+  }
+  FR.push({vn,vr,ce:f>0?ek(D.steps[f-1].u,D.steps[f-1].v):null,cn:D.path[f],vN});
+}
+
+const nM={};
+D.nodes.forEach(n=>nM[n.id]=n);
+
+function mk(tag,a){
+  const e=document.createElementNS(NS,tag);
+  Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));
+  return e;
+}
+
+const sv=document.getElementById("sv");
+const eg_=document.getElementById("eg");
+const ng_=document.getElementById("ng");
+const gg =document.getElementById("gg");
+
+// Build edge SVG elements
+const eEl={};
+D.edges.forEach(e=>{
+  const k=ek(e.u,e.v),nu=nM[e.u],nv=nM[e.v];
+  const l=mk("line",{x1:nu.x,y1:nu.y,x2:nv.x,y2:nv.y,
+    stroke:"#3d3d5c","stroke-width":2,"stroke-linecap":"round",opacity:.4});
+  eg_.appendChild(l);
+  eEl[k]=l;
+});
+
+// Build node SVG elements
+const nEl={};
+D.nodes.forEach(n=>{
+  const g=mk("g",{});
+  const c=mk("circle",{cx:n.x,cy:n.y,r:24,fill:"#252545",
+    stroke:"white","stroke-width":1.5});
+  g.appendChild(c);
+  // Abbreviation inside circle
+  const ab=mk("text",{x:n.x,y:n.y+4,"text-anchor":"middle",fill:"white",
+    "font-size":9,"font-family":"Segoe UI,sans-serif","font-weight":"bold"});
+  ab.textContent=n.abbr;
+  g.appendChild(ab);
+  // Full label below circle (pipe = line break)
+  n.label.split("|").forEach((ln,i)=>{
+    const t=mk("text",{x:n.x,y:n.y+40+i*13,"text-anchor":"middle",fill:"#ccc",
+      "font-size":10,"font-family":"Segoe UI,sans-serif"});
+    t.textContent=ln;
+    g.appendChild(t);
+  });
+  ng_.appendChild(g);
+  nEl[n.id]={c,g};
+});
+
+let cf=0,pl=true,sp=900,tmr=null,sc=1,tx=0,ty=0;
+
+function xf(){gg.setAttribute("transform",`translate(${tx},${ty}) scale(${sc})`);}
+function zm(f){const cx=460,cy=325;tx=cx+(tx-cx)*f;ty=cy+(ty-cy)*f;sc*=f;xf();}
+function rv(){sc=1;tx=0;ty=0;xf();}
+
+// Pan by drag
+let pd=false,px=0,py=0,ox=0,oy=0;
+sv.addEventListener("mousedown",e=>{pd=true;px=e.clientX;py=e.clientY;ox=tx;oy=ty;sv.classList.add("pan");});
+window.addEventListener("mousemove",e=>{if(!pd)return;tx=ox+(e.clientX-px);ty=oy+(e.clientY-py);xf();});
+window.addEventListener("mouseup",()=>{pd=false;sv.classList.remove("pan");});
+
+// Wheel zoom toward cursor
+sv.addEventListener("wheel",e=>{
+  e.preventDefault();
+  const f=e.deltaY<0?1.12:.88,r=sv.getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top;
+  tx=mx+(tx-mx)*f;ty=my+(ty-my)*f;sc*=f;xf();
+},{passive:false});
+
+function render(f){
+  const fr=FR[f];
+  // Update edges
+  D.edges.forEach(e=>{
+    const k=ek(e.u,e.v),el=eEl[k];
+    if(k===fr.ce){
+      el.setAttribute("stroke","#a8ff3e");el.setAttribute("stroke-width",5);
+      el.setAttribute("filter","url(#g1)");el.setAttribute("opacity",1);
+    }else if(fr.vn.has(k)){
+      el.setAttribute("stroke","#2de1fc");el.setAttribute("stroke-width",3);
+      el.removeAttribute("filter");el.setAttribute("opacity",.85);
+    }else if(fr.vr.has(k)){
+      el.setAttribute("stroke","#ff9a3c");el.setAttribute("stroke-width",2.5);
+      el.removeAttribute("filter");el.setAttribute("opacity",.75);
+    }else{
+      el.setAttribute("stroke","#3d3d5c");el.setAttribute("stroke-width",2);
+      el.removeAttribute("filter");el.setAttribute("opacity",.4);
+    }
+  });
+  // Update nodes
+  D.nodes.forEach(n=>{
+    const el=nEl[n.id];
+    if(n.id===fr.cn){
+      el.c.setAttribute("fill","#ff3860");el.c.setAttribute("r",28);
+      el.c.setAttribute("stroke-width",2.5);el.c.setAttribute("filter","url(#g2)");
+    }else if(fr.vN.has(n.id)){
+      el.c.setAttribute("fill","#5c5cf7");el.c.setAttribute("r",24);
+      el.c.setAttribute("stroke-width",1.5);el.c.removeAttribute("filter");
+    }else{
+      el.c.setAttribute("fill","#252545");el.c.setAttribute("r",24);
+      el.c.setAttribute("stroke-width",1);el.c.removeAttribute("filter");
+    }
+  });
+  // Update HUD
+  const tot=D.steps.length;
+  document.getElementById("ctr").textContent="Step "+f+" / "+tot;
+  document.getElementById("pf").style.width=(tot>0?(f/tot*100):0)+"%";
+  const es=document.getElementById("es");
+  if(f===0){
+    es.style.color="#888";
+    es.textContent="Drone at starting position: "+D.path[0];
+  }else{
+    const s=D.steps[f-1];
+    es.style.color=s.is_new?"#a8ff3e":"#ff9a3c";
+    es.textContent=s.u+" -> "+s.v+" [ "+(s.is_new?"NEW edge":"RE-TRAVERSE")+" ]";
+  }
+}
+
+function sf(){cf=cf<FR.length-1?cf+1:0;render(cf);}
+function sb(){if(cf>0){cf--;render(cf);}}
+function gs(){cf=0;render(0);}
+function ge(){cf=FR.length-1;render(cf);}
+
+function tp(){
+  pl=!pl;
+  const b=document.getElementById("pb");
+  if(pl){b.innerHTML="&#9646;&#9646; Pause";b.classList.remove("off");st();}
+  else{b.innerHTML="&#9654; Play";b.classList.add("off");stopt();}
+}
+function st(){stopt();tmr=setInterval(sf,sp);}
+function stopt(){if(tmr){clearInterval(tmr);tmr=null;}}
+function ss(ms,id){
+  sp=ms;
+  ["s1","s2","s3"].forEach(x=>document.getElementById(x).classList.remove("sel"));
+  document.getElementById(id).classList.add("sel");
+  if(pl)st();
+}
+function seek(e){
+  const r=document.getElementById("pw").getBoundingClientRect();
+  cf=Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*D.steps.length);
+  render(cf);
+}
+
+render(0);
+st();
+</script>
+</body>
+</html>
